@@ -1,58 +1,47 @@
 import actions.Action
-import com.qualcomm.robotcore.eventloop.opmode.OpMode
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.isActive
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
+import com.qualcomm.robotcore.hardware.HardwareDevice
+import com.qualcomm.robotcore.hardware.HardwareMap
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mechanism.Mechanism
-import org.jetbrains.annotations.Async
 import util.Scheduler
 
-class PhantomOpMode: OpMode() {
-    private var scheduler: Scheduler? = null
-    val mechanisms: ArrayList<Mechanism> = ArrayList()
-
+abstract class PhantomOpMode : LinearOpMode() {
     lateinit var action: Action
-
-
-    override fun init() {
+    val mechanisms = ArrayList<Mechanism>()
+    private lateinit var scheduler: Scheduler
+    lateinit var device: LinkedHashMap<String, HardwareDevice>
+    abstract fun customOpModeSettings()
+    abstract fun launchOnInit()
+    override fun runOpMode() {
+        customOpModeSettings()
         scheduler = Scheduler.Builder()
             .addMechanisms(mechanisms)
-            .addActions(action)
+            .addAction(action)
             .build()
-        scheduler?.initMechanisms()
-    }
-
-    override fun init_loop() {
-        super.init_loop()
-    }
-
-    override fun start() {
-        super.start()
+        scheduler.initMechanisms()
+        device.putAll(scheduler.devices)
         runBlocking {
-            launch {
-                while (coroutineContext.isActive) {
-                    action.telemetryMap.forEach {
-                        telemetry.addData(it.key, it.value)
+            launchOnInit()
+            launch{
+                while (!isStopRequested){
+                    for ((name, data) in scheduler.telemetryMap){
+                        telemetry.addData(name, data)
                     }
                     telemetry.update()
+                    sleep(10)
                 }
             }
-            if (coroutineContext.isActive) scheduler?.run()
+            launch {
+                waitForStart()
+                if (opModeIsActive()){
+                    scheduler.run()
+                }
+            }
         }
+        device.clear()
+        mechanisms.clear()
     }
 
-    override fun loop() {
-
-    }
-
-    override fun stop() {
-        super.stop()
-        runBlocking {
-            currentCoroutineContext().cancelChildren()
-            currentCoroutineContext().cancel()
-        }
-    }
 }

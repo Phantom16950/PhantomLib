@@ -69,6 +69,7 @@ class Scheduler private constructor(
                 action.run()
             }
         }
+        actionsStarted = false
     }
 
     /**
