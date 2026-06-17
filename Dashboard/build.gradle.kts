@@ -6,7 +6,7 @@ plugins {
 
 android {
     publishing {
-        singleVariant("release"){
+        singleVariant("release") {
             withJavadocJar()
             withSourcesJar()
         }
@@ -32,34 +32,36 @@ android {
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
-        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
     }
     kotlinOptions {
         jvmTarget = "1.8"
     }
 }
-repositories {
 
-}
+
 dependencies {
-    implementation (libs.inspection)
-    implementation (libs.blocks)
+    implementation(libs.inspection)
+    implementation(libs.blocks)
     //noinspection Aligned16KB
-    implementation (libs.robotcore)
-    implementation (libs.robotserver)
-    implementation (libs.onbotjava)
-    implementation (libs.hardware)
-    implementation (libs.ftccommon)
-    implementation (libs.vision)
+    implementation(libs.robotcore)
+    implementation(libs.robotserver)
+    implementation(libs.onbotjava)
+    implementation(libs.hardware)
+    implementation(libs.ftccommon)
+    implementation(libs.vision)
     implementation("androidx.core:core-ktx:1.6.0")
 
 
-
+    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
 }
+
+
+
 afterEvaluate {
-    publishing{
-        publications{
-            create<MavenPublication>("mavenRelease"){
+    publishing {
+        publications {
+            create<MavenPublication>("mavenRelease") {
                 groupId = "io.github.ftcphantom16950"
                 artifactId = "Dashboard"
                 version = "1.0"
