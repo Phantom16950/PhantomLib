@@ -53,11 +53,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.6.0")
 
 
-    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
+
 }
-
-
-
 afterEvaluate {
     publishing {
         publications {
