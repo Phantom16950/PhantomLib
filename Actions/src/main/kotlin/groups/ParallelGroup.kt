@@ -1,0 +1,4 @@
+package groups
+
+class ParallelGroup {
+}
