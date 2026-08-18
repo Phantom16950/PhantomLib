@@ -125,7 +125,7 @@ class EventBus {
     suspend fun eventBusStart() {
         while (currentCoroutineContext().isActive and !isStopped) {
             val eventForDeletion = mutableListOf<Event>()
-            delay(10.milliseconds)
+            delay(50.milliseconds)
             val time = TimeSource.Monotonic
             if (eventList.isNotEmpty()) {
                 for (event in eventList) {

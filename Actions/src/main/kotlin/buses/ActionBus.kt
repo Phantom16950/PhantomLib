@@ -2,14 +2,23 @@ package buses
 
 import actions.ActionStates
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
+import com.qualcomm.robotcore.eventloop.opmode.OpMode
 import groups.Group
 import kotlinx.coroutines.*
 import kotlin.time.Duration.Companion.milliseconds
 
 class ActionBus {
+    companion object {
+        fun addOpMode(opMode: LinearOpMode){
+            this.opMode = opMode
+        }
+        private var opMode: LinearOpMode? = null
+        val obj: ActionBus = opMode?.let { ActionBus(it) }!!
+    }
     constructor(opMode: LinearOpMode) {
         this.opMode = opMode
     }
+
 
     private val opMode: LinearOpMode
     private lateinit var group: Group
