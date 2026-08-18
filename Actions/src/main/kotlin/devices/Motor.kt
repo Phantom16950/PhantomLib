@@ -2,16 +2,22 @@ package devices
 
 import buses.EventBus
 import com.qualcomm.robotcore.hardware.DcMotorEx
+import com.qualcomm.robotcore.hardware.HardwareMap
 import events.Event
 import events.EventStates
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
 
-class Motor(val motor: DcMotorEx, motorName: String) {
-    val name = motorName
-    suspend fun setTimedPower(power: Double, timer: Int){
-        if (power.equals(0.0)){
+class Motor {
+    constructor(motorName: String, hw: HardwareMap){
+        name = motorName
+        motor = hw.get(DcMotorEx::class.java, motorName)
+    }
+    val motor: DcMotorEx
+    val name: String
+    suspend fun setTimedPower(power: Double, timer: Int) {
+        if (power.equals(0.0)) {
             motor.power = power
             EventBus.obj.createNewEvent(object : Event {
                 override val state: EventStates
@@ -21,8 +27,7 @@ class Motor(val motor: DcMotorEx, motorName: String) {
                 override val duration: Int
                     get() = 0
             })
-        }
-        else {
+        } else {
             motor.power = power
             EventBus.obj.createNewEvent(object : Event {
                 override val state: EventStates
@@ -45,7 +50,7 @@ class Motor(val motor: DcMotorEx, motorName: String) {
         }
     }
 
-    fun getMotorSpeed(tickEncoderRes: Int): Double{
+    fun getMotorSpeed(tickEncoderRes: Int): Double {
         return motor.velocity / 60 * tickEncoderRes
     }
 }

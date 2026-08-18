@@ -1,4 +1,0 @@
-package groups
-
-class RepeatableLinearGroup {
-}
