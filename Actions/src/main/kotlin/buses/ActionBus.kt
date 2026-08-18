@@ -13,7 +13,14 @@ class ActionBus {
             this.opMode = opMode
         }
         private var opMode: LinearOpMode? = null
-        val obj: ActionBus = opMode?.let { ActionBus(it) }!!
+        fun createObj(){
+            if (opMode != null){
+                obj = ActionBus(opMode!!)
+            } else {
+                throw NullPointerException("OpMode cannot be null")
+            }
+        }
+        var obj: ActionBus? = null
     }
     constructor(opMode: LinearOpMode) {
         this.opMode = opMode
