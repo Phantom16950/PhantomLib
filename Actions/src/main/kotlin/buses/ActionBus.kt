@@ -22,7 +22,9 @@ class ActionBus {
 
     private val opMode: LinearOpMode
     private lateinit var group: Group
-
+    fun setGroup(group: Group){
+        this.group = group
+    }
     var isStopped = false
     var isTelemetryStopped = false
     suspend fun runActions() = coroutineScope {
