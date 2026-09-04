@@ -51,6 +51,7 @@ class ActionBus {
             if (opMode.opModeIsActive()) {
                 group.start()
             }
+            isStopped = true
         }
         val cancelJob = launch {
             if (isStopped) {
