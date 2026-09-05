@@ -14,6 +14,10 @@ class Motor {
         name = motorName
         motor = hw.get(DcMotorEx::class.java, motorName)
     }
+    constructor(motor: DcMotorEx){
+        this.motor = motor
+        name = motor.deviceName
+    }
     val motor: DcMotorEx
     val name: String
     suspend fun setTimedPower(power: Double, timer: Int) {
