@@ -1,10 +1,15 @@
 package buses
 
 import events.Event
+import events.EventException
 import events.EventStates
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration.Companion.milliseconds
@@ -16,7 +21,8 @@ class EventBus {
         val obj = EventBus()
 
     }
-    private val emptyEvent = object : Event{
+
+    private val emptyEvent = object : Event {
         override val state: EventStates
             get() = EventStates.ERROR
         override val additionalInfo: String
@@ -27,7 +33,7 @@ class EventBus {
     private val timeMap = mutableMapOf<Event, TimeSource.Monotonic.ValueTimeMark>()
     private val eventList = mutableListOf<Event>()
     private val mutex = Mutex()
-    suspend fun createNewEvent(eventStates: EventStates, data: String, time: Int) {
+    fun createNewEvent(eventStates: EventStates, data: String, time: Int) = runBlocking {
         val obj = object : Event {
             override val state: EventStates = eventStates
             override val additionalInfo: String = data
@@ -46,7 +52,7 @@ class EventBus {
         }
     }
 
-    suspend fun createNewEvent(event: Event) {
+    fun createNewEvent(event: Event) = runBlocking {
         mutex.withLock {
             when (event in eventList) {
                 true -> {
@@ -60,26 +66,25 @@ class EventBus {
         }
     }
 
-    suspend fun getLastEvent(): Event {
+    fun getLastEvent(): Event = runBlocking {
         mutex.withLock {
             if (eventList.isEmpty()) {
-                return emptyEvent
-            }
-            else{
-                return eventList.last()
+                return@runBlocking emptyEvent
+            } else {
+                return@runBlocking eventList.last()
             }
         }
     }
 
-    suspend fun getAllEvents(): List<Event> {
+    fun getAllEvents(): List<Event> = runBlocking {
         mutex.withLock {
-            return eventList
+            return@runBlocking eventList
         }
     }
 
-    suspend fun getId(eventStates: EventStates, data: String, time: Int): Int {
+    fun getId(eventStates: EventStates, data: String, time: Int): Int = runBlocking {
         mutex.withLock {
-            return eventList.indexOf(object : Event {
+            return@runBlocking eventList.indexOf(object : Event {
                 override val state: EventStates = eventStates
                 override val additionalInfo: String = data
                 override val duration: Int = time
@@ -87,65 +92,111 @@ class EventBus {
         }
     }
 
-    suspend fun getId(event: Event): Int {
+    fun getId(event: Event): Int = runBlocking {
         mutex.withLock {
-            return eventList.indexOf(event)
+            return@runBlocking eventList.indexOf(event)
         }
     }
 
-    suspend fun getFirstEvent(): Event {
+    fun getFirstEvent(): Event = runBlocking {
         mutex.withLock {
             if (eventList.isEmpty()) {
-                return emptyEvent
+                return@runBlocking emptyEvent
             } else {
-                return eventList.first()
+                return@runBlocking eventList.first()
             }
         }
     }
 
-    suspend fun removeEvent() {
+    fun removeEvent() = runBlocking {
         mutex.withLock {
             eventList.removeAt(eventList.lastIndex)
         }
     }
 
-    suspend fun removeEvent(id: Int) {
+    fun removeEvent(id: Int) = runBlocking {
         mutex.withLock {
             eventList.removeAt(id)
         }
     }
 
-    suspend fun removeEvent(event: Event) {
+    fun removeEvent(event: Event) = runBlocking {
         mutex.withLock {
             eventList.remove(event)
         }
     }
 
     var isStopped = false
-    suspend fun eventBusStart() {
-        while (currentCoroutineContext().isActive and !isStopped) {
-            val eventForDeletion = mutableListOf<Event>()
-            delay(50.milliseconds)
-            val time = TimeSource.Monotonic
-            if (eventList.isNotEmpty()) {
-                for (event in eventList) {
-                    if (event in timeMap.keys) {
-                        val isItEnded: Boolean = (timeMap[event]!! + event.duration.milliseconds).hasPassedNow()
-                        if (isItEnded) {
-                            eventForDeletion.add(event)
-                            timeMap.remove(event)
+    fun eventBusStart() = runBlocking {
+        coroutineScope {
+            while (currentCoroutineContext().isActive and !isStopped) {
+                val eventForDeletion = mutableListOf<Event>()
+                delay(50.milliseconds)
+                val time = TimeSource.Monotonic
+                val jobTimerList = launch {
+                    if (eventList.isNotEmpty()) {
+                        for (event in eventList) {
+                            if (event in timeMap.keys) {
+                                val isItEnded: Boolean =
+                                    (timeMap[event]!! + event.duration.milliseconds).hasPassedNow()
+                                if (isItEnded && (event.state != EventStates.IDLE || event.state != EventStates.STOPPED)) {
+                                    eventForDeletion.add(event)
+                                    timeMap.remove(event)
+                                }
+                            } else {
+                                timeMap[event] = time.markNow()
+                            }
+                            delay(10.milliseconds)
                         }
-                    } else {
-                        timeMap[event] = time.markNow()
+                    }
+                }
+                val jobDeletionSameList = launch {
+                    if (eventList.isNotEmpty()) {
+                        for (event in eventList) {
+                            val eventState = event.state
+                            val eventInfo = event.additionalInfo
+                            for (eventToCompare in eventList) {
+                                val eventToCompareState = eventToCompare.state
+                                if (eventInfo == eventToCompare.additionalInfo) {
+                                    if (eventState == EventStates.RUNNING && eventToCompareState == EventStates.RUNNING) {
+                                        val a = event.duration > eventToCompare.duration
+                                        if (a) {
+                                            eventForDeletion.add(eventToCompare)
+                                        } else {
+                                            eventForDeletion.add(event)
+                                        }
+                                    } else if ((eventState == EventStates.IDLE ||
+                                                eventState == EventStates.STOPPED)
+                                        && eventToCompareState == EventStates.RUNNING
+                                    ) {
+                                        eventForDeletion.add(event)
+                                    } else if (eventState == EventStates.RUNNING
+                                        && (eventToCompareState == EventStates.IDLE
+                                                || eventToCompareState == EventStates.STOPPED)){
+                                        eventForDeletion.add(eventToCompare)
+                                    } else if (eventState == eventToCompareState){
+                                        eventForDeletion.add(event)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val jobDeletion = launch {
+                    if (eventForDeletion.isNotEmpty()) {
+                        for (event in eventForDeletion) {
+                            mutex.withLock { eventList.remove(event) }
+                        }
+                    }
+                }
+                joinAll(jobTimerList, jobDeletionSameList, jobDeletion)
+                for (event in eventList){
+                    if (event.state == EventStates.ERROR){
+                        throw EventException("error in event: ${event.additionalInfo}")
                     }
                 }
             }
-            if (eventForDeletion.isNotEmpty()) {
-                for (event in eventForDeletion) {
-                    mutex.withLock { eventList.remove(event) }
-                }
-            }
-
         }
     }
 }

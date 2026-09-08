@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap
 import events.Event
 import events.EventStates
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlin.time.Duration.Companion.milliseconds
 
 
@@ -20,14 +21,14 @@ class Motor {
     }
     val motor: DcMotorEx
     val name: String
-    suspend fun setTimedPower(power: Double, timer: Int) {
+    fun setTimedPower(power: Double, timer: Int) = runBlocking {
         if (power.equals(0.0)) {
             motor.power = power
             EventBus.obj.createNewEvent(object : Event {
                 override val state: EventStates
                     get() = EventStates.STOPPED
                 override val additionalInfo: String
-                    get() = name
+                    get() = "$name motor"
                 override val duration: Int
                     get() = 0
             })
@@ -37,7 +38,7 @@ class Motor {
                 override val state: EventStates
                     get() = EventStates.RUNNING
                 override val additionalInfo: String
-                    get() = name
+                    get() = "$name motor"
                 override val duration: Int
                     get() = timer
             })
@@ -47,7 +48,7 @@ class Motor {
                 override val state: EventStates
                     get() = EventStates.STOPPED
                 override val additionalInfo: String
-                    get() = name
+                    get() = "$name motor"
                 override val duration: Int
                     get() = 0
             })

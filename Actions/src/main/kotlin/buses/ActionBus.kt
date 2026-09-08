@@ -9,19 +9,22 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class ActionBus {
     companion object {
-        fun addOpMode(opMode: LinearOpMode){
+        fun addOpMode(opMode: LinearOpMode) {
             this.opMode = opMode
         }
+
         private var opMode: LinearOpMode? = null
-        fun createObj(){
-            if (opMode != null){
+        fun createObj() {
+            if (opMode != null) {
                 obj = ActionBus(opMode!!)
             } else {
                 throw NullPointerException("OpMode cannot be null")
             }
         }
+
         var obj: ActionBus? = null
     }
+
     constructor(opMode: LinearOpMode) {
         this.opMode = opMode
     }
@@ -29,38 +32,41 @@ class ActionBus {
 
     private val opMode: LinearOpMode
     private lateinit var group: Group
-    fun setGroup(group: Group){
+    fun setGroup(group: Group) {
         this.group = group
     }
+
     var isStopped = false
     var isTelemetryStopped = false
-    suspend fun runActions() = coroutineScope {
-        val telemetryJob = launch {
-            while (currentCoroutineContext().isActive and !isStopped and !isTelemetryStopped and opMode.opModeIsActive()) {
-                group.actions.forEach {
-                    it.telemetryUpdater()
-                    for ((name, data) in it.telemetryMap) {
-                        opMode.telemetry.addData(name, data)
-                        opMode.telemetry.update()
-                        delay(50.milliseconds)
+    fun runActions() = runBlocking {
+        coroutineScope {
+            val telemetryJob = launch {
+                while (currentCoroutineContext().isActive and !isStopped and !isTelemetryStopped and opMode.opModeIsActive()) {
+                    group.actions.forEach {
+                        it.telemetryUpdater()
+                        for ((name, data) in it.telemetryMap) {
+                            opMode.telemetry.addData(name, data)
+                            opMode.telemetry.update()
+                            delay(50.milliseconds)
+                        }
                     }
                 }
             }
-        }
-        val actionJob = launch {
-            if (opMode.opModeIsActive()) {
-                group.start()
+            val actionJob = launch {
+                if (opMode.opModeIsActive()) {
+                    group.start()
+                }
+                isStopped = true
             }
-            isStopped = true
-        }
-        val cancelJob = launch {
-            if (isStopped) {
-                this.cancel()
+            val cancelJob = launch {
+                if (isStopped) {
+                    this.cancel()
+                }
             }
-        }
-        joinAll(actionJob, cancelJob, telemetryJob)
-        group.actions.forEach {
-            it.actionState = ActionStates.FINISHED
+            joinAll(actionJob, cancelJob, telemetryJob)
+            group.actions.forEach {
+                it.actionState = ActionStates.FINISHED
+            }
         }
     }
 }
