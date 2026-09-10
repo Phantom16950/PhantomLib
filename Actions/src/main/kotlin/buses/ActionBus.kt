@@ -14,6 +14,9 @@ class ActionBus {
         }
 
         private var opMode: LinearOpMode? = null
+        fun sleep(time:Long){
+            opMode?.sleep(time)
+        }
         fun createObj() {
             if (opMode != null) {
                 obj = ActionBus(opMode!!)
