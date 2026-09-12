@@ -15,12 +15,48 @@ class Motor {
         name = motorName
         motor = hw.get(DcMotorEx::class.java, motorName)
     }
+    constructor(motorName: String, hw: HardwareMap, tickEncoderRes: Int){
+        this.ticksEncoderRes = tickEncoderRes
+        name = motorName
+        motor = hw.get(DcMotorEx::class.java, motorName)
+    }
+    constructor(motor: DcMotorEx, tickEncoderRes: Int){
+        this.ticksEncoderRes = tickEncoderRes
+        this.motor = motor
+        name = motor.deviceName
+    }
     constructor(motor: DcMotorEx){
         this.motor = motor
         name = motor.deviceName
     }
     val motor: DcMotorEx
     val name: String
+    var ticksEncoderRes: Int? = null
+    fun setPower(power: Double){
+        if (power.equals(0.0)) {
+            motor.power = power
+            EventBus.obj.createNewEvent(object : Event {
+                override val state: EventStates
+                    get() = EventStates.STOPPED
+                override val additionalInfo: String
+                    get() = "$name motor"
+                override val duration: Int
+                    get() = 0
+            })
+        } else {
+            motor.power = power
+            EventBus.obj.createNewEvent(object : Event {
+                override val state: EventStates
+                    get() = EventStates.IDLE
+                override val additionalInfo: String
+                    get() = "$name motor"
+                override val duration: Int
+                    get() = 0
+            })
+        }
+    }
+
+
     fun setTimedPower(power: Double, timer: Int) = runBlocking {
         if (power.equals(0.0)) {
             motor.power = power
@@ -56,6 +92,7 @@ class Motor {
     }
 
     fun getMotorSpeed(tickEncoderRes: Int): Double {
+        this.ticksEncoderRes = tickEncoderRes
         return motor.velocity / 60 * tickEncoderRes
     }
 }

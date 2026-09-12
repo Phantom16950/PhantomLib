@@ -14,10 +14,11 @@
 .cxx
 local.properties
 /.idea/
-/Actions/build/
-/Dashboard/build/
-/OpMode/build/
+/Actions/build
+/Dashboard/build
+/OpMode/build
 /OpMode/build/*
 /Actions/build/*
 /Dashboard/build/*
-/OpMode/build/*
+/Utils/build
+/Utils/build/*

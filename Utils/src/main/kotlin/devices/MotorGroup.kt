@@ -21,4 +21,22 @@ class MotorGroup {
             motors.add(Motor(motor))
         }
     }
+
+    fun setPower(power: Double){
+        for (motor in motors){
+            motor.setPower(power)
+        }
+    }
+    fun setTimedPower(power:Double, time:Int){
+        for (motor in motors){
+            motor.setTimedPower(power,time)
+        }
+    }
+    fun getMotorSpeed(): List<Double>{
+        val listOfSpeeds = mutableListOf<Double>()
+        for (motor in motors){
+            listOfSpeeds.add(motor.getMotorSpeed(motor.ticksEncoderRes!!))
+        }
+        return listOfSpeeds
+    }
 }
