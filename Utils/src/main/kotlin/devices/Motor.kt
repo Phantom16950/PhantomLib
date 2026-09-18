@@ -7,6 +7,9 @@ import events.Event
 import events.EventStates
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import сoefficients.FeedForwardCoefficients
+import сoefficients.PIDCoefficients
+import сontrollers.PIDController
 import kotlin.time.Duration.Companion.milliseconds
 
 
@@ -29,6 +32,11 @@ class Motor {
         this.motor = motor
         name = motor.deviceName
     }
+    val integralsumLimit = 1000.0
+    val filter = 0.0
+    val coefs = PIDCoefficients(.0,0.0,0.0)
+
+    val coefsFeedForward = FeedForwardCoefficients(0.0,0.0,0.0)
     val motor: DcMotorEx
     val name: String
     var ticksEncoderRes: Int? = null
@@ -57,7 +65,7 @@ class Motor {
     }
 
 
-    fun setTimedPower(power: Double, timer: Int) = runBlocking {
+    fun setTimedPower(power: Double, time: Int) = runBlocking {
         if (power.equals(0.0)) {
             motor.power = power
             EventBus.obj.createNewEvent(object : Event {
@@ -76,9 +84,9 @@ class Motor {
                 override val additionalInfo: String
                     get() = "$name motor"
                 override val duration: Int
-                    get() = timer
+                    get() = time
             })
-            delay(timer.milliseconds)
+            delay(time.milliseconds)
             motor.power = 0.0
             EventBus.obj.createNewEvent(object : Event {
                 override val state: EventStates
@@ -89,6 +97,10 @@ class Motor {
                     get() = 0
             })
         }
+    }
+
+    fun setPIDVelocityPower(){
+        val pidController = PIDController(coefs, integralsumLimit,filter)
     }
 
     fun getMotorSpeed(tickEncoderRes: Int): Double {
