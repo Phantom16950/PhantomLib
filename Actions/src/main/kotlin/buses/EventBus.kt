@@ -15,7 +15,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
-
+/**
+ * Шина для выполнения ивентов
+ * @see Event
+ * @see EventStates
+ * @see EventException
+ */
 class EventBus {
     companion object {
         val obj = EventBus()

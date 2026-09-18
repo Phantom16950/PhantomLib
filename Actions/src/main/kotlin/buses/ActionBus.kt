@@ -7,6 +7,11 @@ import groups.Group
 import kotlinx.coroutines.*
 import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * Шина для выполнения действий.
+ * @see actions.Action
+ * @see ActionStates
+ */
 class ActionBus {
     companion object {
         fun addOpMode(opMode: LinearOpMode) {

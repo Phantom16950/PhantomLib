@@ -32,11 +32,6 @@ class Motor {
         this.motor = motor
         name = motor.deviceName
     }
-    val integralsumLimit = 1000.0
-    val filter = 0.0
-    val coefs = PIDCoefficients(.0,0.0,0.0)
-
-    val coefsFeedForward = FeedForwardCoefficients(0.0,0.0,0.0)
     val motor: DcMotorEx
     val name: String
     var ticksEncoderRes: Int? = null
@@ -99,9 +94,6 @@ class Motor {
         }
     }
 
-    fun setPIDVelocityPower(){
-        val pidController = PIDController(coefs, integralsumLimit,filter)
-    }
 
     fun getMotorSpeed(tickEncoderRes: Int): Double {
         this.ticksEncoderRes = tickEncoderRes
