@@ -22,7 +22,7 @@ class ParallelGroup : Group {
 
     override var actionState: ActionStates = ActionStates.IDLE
 
-    override suspend fun start() = coroutineScope {
+    override suspend fun execute() = coroutineScope {
         val isRunning = true
         val currentActions: MutableList<Action> = mutableListOf()
         val threads: MutableList<Thread> = mutableListOf()
@@ -33,7 +33,7 @@ class ParallelGroup : Group {
                         runBlocking {
                             currentActions.add(action)
                             delay(10.milliseconds)
-                            action.start()
+                            action.execute()
                             delay(10.milliseconds)
                             currentActions.remove(action)
                         }

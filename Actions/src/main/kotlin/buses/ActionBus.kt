@@ -2,26 +2,44 @@ package buses
 
 import actions.ActionStates
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
-import com.qualcomm.robotcore.eventloop.opmode.OpMode
 import groups.Group
 import kotlinx.coroutines.*
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Шина для выполнения действий.
+ * Шина для выполнения действий. Для запуска необходимо добавить LinearOpMode и создать объект.
+ *
+ * Последовательность запуска: addLinearOpMode -> createObj -> setGroup -> runActions
+ * @see addLinearOpMode
+ * @see createObj
+ * @see setGroup
  * @see actions.Action
- * @see ActionStates
  */
 class ActionBus {
     companion object {
-        fun addOpMode(opMode: LinearOpMode) {
+        /**
+         * Функция для добавления LinearOpMode
+         * @see LinearOpMode
+         */
+        fun addLinearOpMode(opMode: LinearOpMode) {
             this.opMode = opMode
         }
 
+        /**
+         * LinearOpMode необходимый для запуска
+         */
         private var opMode: LinearOpMode? = null
-        fun sleep(time:Long){
+
+        /**
+         * Метод для паузы
+         */
+        fun sleep(time: Long) {
             opMode?.sleep(time)
         }
+
+        /**
+         * Функция создания объекта
+         */
         fun createObj() {
             if (opMode != null) {
                 obj = ActionBus(opMode!!)
@@ -30,22 +48,44 @@ class ActionBus {
             }
         }
 
+        /**
+         * Объект для синглтона
+         */
         var obj: ActionBus? = null
     }
 
-    constructor(opMode: LinearOpMode) {
+    private constructor(opMode: LinearOpMode) {
         this.opMode = opMode
     }
 
-
+    /**
+     * Внутренне хранилище LinearOpMode
+     */
     private val opMode: LinearOpMode
+    /**
+     * Внутренне хранилище Group
+     */
     private lateinit var group: Group
+
+    /**
+     * Функция для добавления групп
+     */
     fun setGroup(group: Group) {
         this.group = group
     }
 
+    /**
+     * Переменная для остановки ActionBus
+     */
     var isStopped = false
+    /**
+     * Переменная для остановки обновления телеметрии
+     */
     var isTelemetryStopped = false
+
+    /**
+     * Функция для выполнения действий. Блокирует корутин/поток при запуске
+     */
     fun runActions() = runBlocking {
         coroutineScope {
             val telemetryJob = launch {
@@ -62,7 +102,7 @@ class ActionBus {
             }
             val actionJob = launch {
                 if (opMode.opModeIsActive()) {
-                    group.start()
+                    group.execute()
                 }
                 isStopped = true
             }
