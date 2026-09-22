@@ -11,7 +11,14 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * Класс параллельной группы. Выполняется параллельно
+ */
 class ParallelGroup : Group {
+    /**
+     * Класс параллельной группы. Выполняется параллельно
+     * @param action действия или группы которые будут выполнены
+     */
     constructor(vararg action: Action) {
         actions.addAll(action)
     }
@@ -39,11 +46,7 @@ class ParallelGroup : Group {
                         }
                     })
             }
-            threads.forEach { thread ->
-                {
-                    thread.start()
-                }
-            }
+            threads.forEach { thread -> thread.start() }
             threads.forEach { thread -> thread.join() }
         }
         val stateRefresherJob = launch {

@@ -10,7 +10,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * Класс линейной группы. Выполняется последовательно
+ */
 class LinearGroup: Group {
+    /**
+     * Класс линейной группы. Выполняется последовательно
+     * @param action действия или группы которые будут выполнены
+     */
     constructor(vararg action: Action){
         actions.addAll(action)
     }

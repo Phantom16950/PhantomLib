@@ -22,7 +22,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "PhantomLib"
 
-include(":OpMode")
-include(":Dashboard")
 include(":Actions")
 include(":Utils")

@@ -11,8 +11,6 @@
           <set>
             <option value="$PROJECT_DIR$" />
             <option value="$PROJECT_DIR$/Actions" />
-            <option value="$PROJECT_DIR$/Dashboard" />
-            <option value="$PROJECT_DIR$/OpMode" />
             <option value="$PROJECT_DIR$/Utils" />
           </set>
         </option>

@@ -5,7 +5,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -20,7 +19,7 @@ class EventBusTest {
             override val duration: Int = 100
         }
 
-        print("work")
+        println("work")
         coroutineScope {
             val job1 = launch { eventBus.eventBusStart() }
             val job2 = launch { eventBus.createNewEvent(event)

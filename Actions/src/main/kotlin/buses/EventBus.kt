@@ -1,7 +1,6 @@
 package buses
 
 import events.Event
-import events.EventException
 import events.EventStates
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -12,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -19,14 +19,21 @@ import kotlin.time.TimeSource
  * Шина для выполнения ивентов
  * @see Event
  * @see EventStates
- * @see EventException
  */
 class EventBus {
+    /**
+     * Синглтон для доступа к шине
+     */
     companion object {
+        /**
+         * Экземпляр шины ивентов
+         */
         val obj = EventBus()
-
     }
 
+    /**
+     * Пустой ивент на случай ошибки или отсутствия ивентов
+     */
     private val emptyEvent = object : Event {
         override val state: EventStates
             get() = EventStates.ERROR
@@ -35,9 +42,29 @@ class EventBus {
         override val duration: Int
             get() = 0
     }
+
+    /**
+     * Map для хранения временных снимков ивентов
+     */
     private val timeMap = mutableMapOf<Event, TimeSource.Monotonic.ValueTimeMark>()
-    private val eventList = mutableListOf<Event>()
+
+    /**
+     * Список ивентов. Потокобезопасен
+     */
+    private val eventList = CopyOnWriteArrayList<Event>()
+
+    /**
+     * Мьютекс для блокировки и синхронизации доступа к списку ивентов
+     */
     private val mutex = Mutex()
+
+    /**
+     * Функция для создания ивента. Блокирует поток
+     * @param eventStates состояние ивента
+     * @param data дополнительная информация
+     * @param time время выполнения в мс
+     * @throws IllegalArgumentException если такой ивент уже существует в списке
+     */
     fun createNewEvent(eventStates: EventStates, data: String, time: Int) = runBlocking {
         val obj = object : Event {
             override val state: EventStates = eventStates
@@ -57,6 +84,11 @@ class EventBus {
         }
     }
 
+    /**
+     * Функция для создания ивента. Блокирует поток
+     * @param event ивент, добавляемый в список
+     * @throws IllegalArgumentException если такой ивент уже существует в списке
+     */
     fun createNewEvent(event: Event) = runBlocking {
         mutex.withLock {
             when (event in eventList) {
@@ -71,6 +103,10 @@ class EventBus {
         }
     }
 
+    /**
+     * Функция для получения последнего ивента
+     * @return возвращает последний ивент в списке или [emptyEvent], если список пуст
+     */
     fun getLastEvent(): Event = runBlocking {
         mutex.withLock {
             if (eventList.isEmpty()) {
@@ -81,12 +117,23 @@ class EventBus {
         }
     }
 
+    /**
+     * Функция для получения всех ивентов
+     * @return возвращает список ивентов в виде [List]
+     */
     fun getAllEvents(): List<Event> = runBlocking {
         mutex.withLock {
             return@runBlocking eventList
         }
     }
 
+    /**
+     * Функция для получения id ивента
+     * @param eventStates состояние ивента
+     * @param data дополнительная информация
+     * @param time время выполнения в мс
+     * @return возвращает id (индекс) ивента или -1, если ивент не найден
+     */
     fun getId(eventStates: EventStates, data: String, time: Int): Int = runBlocking {
         mutex.withLock {
             return@runBlocking eventList.indexOf(object : Event {
@@ -97,12 +144,21 @@ class EventBus {
         }
     }
 
+    /**
+     * Функция для получения id ивента
+     * @param event ивент для поиска
+     * @return возвращает id (индекс) ивента или -1, если ивент не найден
+     */
     fun getId(event: Event): Int = runBlocking {
         mutex.withLock {
             return@runBlocking eventList.indexOf(event)
         }
     }
 
+    /**
+     * Функция для получения первого ивента
+     * @return возвращает первый ивент в списке или [emptyEvent], если список пуст
+     */
     fun getFirstEvent(): Event = runBlocking {
         mutex.withLock {
             if (eventList.isEmpty()) {
@@ -113,25 +169,50 @@ class EventBus {
         }
     }
 
-    fun removeEvent() = runBlocking {
+    /**
+     * Функция для удаления последнего ивента из списка
+     * @return возвращает удаленный ивент
+     */
+    fun removeEvent(): Event = runBlocking {
         mutex.withLock {
             eventList.removeAt(eventList.lastIndex)
         }
     }
 
-    fun removeEvent(id: Int) = runBlocking {
+    /**
+     * Функция для удаления ивента по его id (индексу)
+     * @param id индекс ивента в списке
+     * @return возвращает удаленный ивент
+     */
+    fun removeEvent(id: Int): Event = runBlocking {
         mutex.withLock {
             eventList.removeAt(id)
         }
     }
 
-    fun removeEvent(event: Event) = runBlocking {
+    /**
+     * Функция для удаления конкретного ивента
+     * @param event ивент для удаления
+     * @return возвращает true, если ивент был успешно удален
+     */
+    fun removeEvent(event: Event): Boolean = runBlocking {
         mutex.withLock {
             eventList.remove(event)
         }
     }
 
+    /**
+     * Переменная для остановки работы шины ивентов
+     */
     var isStopped = false
+
+    /**
+     * Основной цикл работы шины ивентов.
+     * Блокирует поток и регулярно отслеживает длительность ивентов,
+     * удаляет завершенные и конфликтующие ивенты, а также выбрасывает исключение
+     * при обнаружении ивента в состоянии ошибки [EventStates.ERROR].
+     * @throws RuntimeException если найден ивент с состоянием [EventStates.ERROR]
+     */
     fun eventBusStart() = runBlocking {
         coroutineScope {
             while (currentCoroutineContext().isActive and !isStopped) {
@@ -198,7 +279,7 @@ class EventBus {
                 joinAll(jobTimerList, jobDeletionSameList, jobDeletion)
                 for (event in eventList){
                     if (event.state == EventStates.ERROR){
-                        throw EventException("error in event: ${event.additionalInfo}")
+                        throw RuntimeException("error in event: ${event.additionalInfo}")
                     }
                 }
             }
