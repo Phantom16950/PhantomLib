@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -34,7 +35,7 @@ class EventBus {
     /**
      * Пустой ивент на случай ошибки или отсутствия ивентов
      */
-    private val emptyEvent = object : Event {
+    private val emptyEvent = object : Event() {
         override val state: EventStates
             get() = EventStates.ERROR
         override val additionalInfo: String
@@ -46,7 +47,7 @@ class EventBus {
     /**
      * Map для хранения временных снимков ивентов
      */
-    private val timeMap = mutableMapOf<Event, TimeSource.Monotonic.ValueTimeMark>()
+    private val timeMap = ConcurrentHashMap<Event, TimeSource.Monotonic.ValueTimeMark>()
 
     /**
      * Список ивентов. Потокобезопасен
@@ -66,21 +67,16 @@ class EventBus {
      * @throws IllegalArgumentException если такой ивент уже существует в списке
      */
     fun createNewEvent(eventStates: EventStates, data: String, time: Int) = runBlocking {
-        val obj = object : Event {
+        val obj = object : Event() {
             override val state: EventStates = eventStates
             override val additionalInfo: String = data
             override val duration: Int = time
         }
         mutex.withLock {
-            when (obj in eventList) {
-                true -> {
-                    throw IllegalArgumentException("Duplicate event ${obj.state}, ${obj.additionalInfo}")
-                }
-
-                false -> {
-                    eventList.add(obj)
-                }
+            if (obj in eventList) {
+                throw IllegalArgumentException("Duplicate event ${obj.state}, ${obj.additionalInfo}")
             }
+            eventList.add(obj)
         }
     }
 
@@ -123,7 +119,7 @@ class EventBus {
      */
     fun getAllEvents(): List<Event> = runBlocking {
         mutex.withLock {
-            return@runBlocking eventList
+            return@runBlocking eventList.toList()
         }
     }
 
@@ -136,7 +132,7 @@ class EventBus {
      */
     fun getId(eventStates: EventStates, data: String, time: Int): Int = runBlocking {
         mutex.withLock {
-            return@runBlocking eventList.indexOf(object : Event {
+            return@runBlocking eventList.indexOf(object : Event() {
                 override val state: EventStates = eventStates
                 override val additionalInfo: String = data
                 override val duration: Int = time
@@ -175,7 +171,7 @@ class EventBus {
      */
     fun removeEvent(): Event = runBlocking {
         mutex.withLock {
-            eventList.removeAt(eventList.lastIndex)
+            eventList.removeAt(eventList.lastIndex).also { timeMap.remove(it) }
         }
     }
 
@@ -186,7 +182,7 @@ class EventBus {
      */
     fun removeEvent(id: Int): Event = runBlocking {
         mutex.withLock {
-            eventList.removeAt(id)
+            eventList.removeAt(id).also { timeMap.remove(it) }
         }
     }
 
@@ -197,6 +193,7 @@ class EventBus {
      */
     fun removeEvent(event: Event): Boolean = runBlocking {
         mutex.withLock {
+            timeMap.remove(event)
             eventList.remove(event)
         }
     }
@@ -204,6 +201,7 @@ class EventBus {
     /**
      * Переменная для остановки работы шины ивентов
      */
+    @Volatile
     var isStopped = false
 
     /**
@@ -225,9 +223,8 @@ class EventBus {
                             if (event in timeMap.keys) {
                                 val isItEnded: Boolean =
                                     (timeMap[event]!! + event.duration.milliseconds).hasPassedNow()
-                                if (isItEnded && (event.state != EventStates.IDLE || event.state != EventStates.STOPPED)) {
+                                if (isItEnded && event.state != EventStates.IDLE && event.state != EventStates.STOPPED) {
                                     eventForDeletion.add(event)
-                                    timeMap.remove(event)
                                 }
                             } else {
                                 timeMap[event] = time.markNow()
@@ -243,24 +240,14 @@ class EventBus {
                             val eventInfo = event.additionalInfo
                             for (eventToCompare in eventList) {
                                 val eventToCompareState = eventToCompare.state
-                                if (eventInfo == eventToCompare.additionalInfo) {
-                                    if (eventState == EventStates.RUNNING && eventToCompareState == EventStates.RUNNING) {
-                                        val a = event.duration > eventToCompare.duration
-                                        if (a) {
-                                            eventForDeletion.add(eventToCompare)
-                                        } else {
-                                            eventForDeletion.add(event)
-                                        }
-                                    } else if ((eventState == EventStates.IDLE ||
-                                                eventState == EventStates.STOPPED)
-                                        && eventToCompareState == EventStates.RUNNING
-                                    ) {
-                                        eventForDeletion.add(event)
-                                    } else if (eventState == EventStates.RUNNING
-                                        && (eventToCompareState == EventStates.IDLE
-                                                || eventToCompareState == EventStates.STOPPED)){
+                                if (event === eventToCompare) {
+                                    continue
+                                }
+                                // из двух ивентов с одинаковыми информацией и состоянием остается более длинный
+                                if (eventInfo == eventToCompare.additionalInfo && eventState == eventToCompareState) {
+                                    if (event.duration > eventToCompare.duration) {
                                         eventForDeletion.add(eventToCompare)
-                                    } else if (eventState == eventToCompareState){
+                                    } else {
                                         eventForDeletion.add(event)
                                     }
                                 }
@@ -268,17 +255,14 @@ class EventBus {
                         }
                     }
                 }
-
-                val jobDeletion = launch {
-                    if (eventForDeletion.isNotEmpty()) {
-                        for (event in eventForDeletion) {
-                            mutex.withLock { eventList.remove(event) }
-                        }
-                    }
+                // удаление только после того, как оба поиска завершены
+                joinAll(jobTimerList, jobDeletionSameList)
+                for (event in eventForDeletion) {
+                    timeMap.remove(event)
+                    mutex.withLock { eventList.remove(event) }
                 }
-                joinAll(jobTimerList, jobDeletionSameList, jobDeletion)
-                for (event in eventList){
-                    if (event.state == EventStates.ERROR){
+                for (event in eventList) {
+                    if (event.state == EventStates.ERROR) {
                         throw RuntimeException("error in event: ${event.additionalInfo}")
                     }
                 }

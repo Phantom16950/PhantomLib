@@ -16,7 +16,7 @@ interface Action {
     val telemetryMap: ConcurrentHashMap<String, Any>
 
     /**
-     * Состояние действия. При использовании ActionBus и групп автоматически в конце устанавливается STOPPED
+     * Состояние действия. При использовании ActionBus и групп автоматически в конце устанавливается FINISHED (если не было ERROR)
      */
     var actionState: ActionStates
 

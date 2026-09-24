@@ -106,11 +106,13 @@ class ActionBus {
     /**
      * Флаг принудительной остановки выполнения действий и фонового процесса телеметрии.
      */
+    @Volatile
     var isStopped = false
 
     /**
      * Флаг остановки обновления телеметрии FTC.
      */
+    @Volatile
     var isTelemetryStopped = false
 
     /**
@@ -124,23 +126,24 @@ class ActionBus {
      * - Выполнения целевой группы действий ([Group.execute]).
      * - Отслеживания статуса остановки ([isStopped]).
      *
-     * По завершении выполнения переводит статус каждого действия в группе в состояние [ActionStates.FINISHED].
+     * По завершении выполнения переводит статус каждого действия в группе в состояние [ActionStates.FINISHED],
+     * если оно не завершилось с [ActionStates.ERROR].
      *
      * @see Group.execute
      * @see ActionStates.FINISHED
      */
     fun runActions() = runBlocking {
+        isStopped = false
         coroutineScope {
             val telemetryJob = launch {
-                while (currentCoroutineContext().isActive and !isStopped and !isTelemetryStopped and opMode.opModeIsActive()) {
+                while (currentCoroutineContext().isActive && !isStopped && !isTelemetryStopped && opMode.opModeIsActive()) {
                     group.actions.forEach {
                         it.telemetryUpdater()
-                        for ((name, data) in it.telemetryMap) {
-                            opMode.telemetry.addData(name, data)
-                            opMode.telemetry.update()
-                            delay(50.milliseconds)
-                        }
+                        for ((name, data) in it.telemetryMap) opMode.telemetry.addData(name, data)
+                        delay(5.milliseconds)
                     }
+                    opMode.telemetry.update()
+                    delay(50.milliseconds)
                 }
             }
             val actionJob = launch {
@@ -150,13 +153,16 @@ class ActionBus {
                 isStopped = true
             }
             val cancelJob = launch {
-                if (isStopped) {
-                    this.cancel()
+                while (!isStopped) {
+                    delay(10.milliseconds)
+                    if (isStopped) actionJob.cancel()
                 }
             }
             joinAll(actionJob, cancelJob, telemetryJob)
             group.actions.forEach {
-                it.actionState = ActionStates.FINISHED
+                if (it.actionState != ActionStates.ERROR){
+                    it.actionState = ActionStates.FINISHED
+                }
             }
         }
     }

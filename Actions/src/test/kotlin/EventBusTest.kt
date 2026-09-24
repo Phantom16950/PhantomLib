@@ -13,7 +13,7 @@ class EventBusTest {
 
     @Test
     suspend fun timeTest() {
-        val event = object : Event {
+        val event = object : Event() {
             override val state: EventStates = EventStates.RUNNING
             override val additionalInfo: String = "test"
             override val duration: Int = 100

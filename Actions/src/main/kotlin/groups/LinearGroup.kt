@@ -2,16 +2,22 @@ package groups
 
 import actions.Action
 import actions.ActionStates
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Класс линейной группы. Выполняется последовательно
+ * Класс линейной группы. Выполняется последовательно.
+ *
+ * Останавливается на первой ошибке: если действие перешло в [ActionStates.ERROR] (во время
+ * выполнения или по завершении) или выбросило исключение, оставшиеся действия не запускаются,
+ * а группа переходит в [ActionStates.ERROR]. Исключение пробрасывается дальше.
  */
 class LinearGroup: Group {
     /**
@@ -23,25 +29,57 @@ class LinearGroup: Group {
     }
     override val actions: CopyOnWriteArrayList<Action> = CopyOnWriteArrayList()
     override val telemetryMap: ConcurrentHashMap<String, Any> = ConcurrentHashMap()
+    @Volatile
     override var actionState: ActionStates = ActionStates.IDLE
+    @Volatile
+    var currentAction: Action? = null
+    @Volatile
+    var isRunning = false
 
     override suspend fun execute() = coroutineScope {
-        var isRunning = false
-        var currentAction: Action? = null
+        isRunning = true
+        actionState = ActionStates.RUNNING
+        val hasError = AtomicBoolean(false)
         val actionJob = launch {
-            isRunning = true
-            actions.forEach {
-                currentAction = it
-                delay(10.milliseconds)
+            try {
+                for (action in actions) {
+                    // сбрасываем состояние, оставшееся с прошлого запуска, чтобы не принять его за ошибку
+                    action.actionState = ActionStates.RUNNING
+                    currentAction = action
+                    delay(10.milliseconds)
 
-                currentAction.execute()
+                    try {
+                        action.execute()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        action.actionState = ActionStates.ERROR
+                        hasError.set(true)
+                        actionState = ActionStates.ERROR
+                        throw e
+                    } finally {
+                        // последний снимок телеметрии после завершения действия
+                        telemetryMap.putAll(action.telemetryMap)
+                    }
+                    if (action.actionState == ActionStates.ERROR) {
+                        hasError.set(true)
+                        break
+                    }
+                }
+            } finally {
+                isRunning = false
             }
-            isRunning = false
         }
         val stateRefresherJob = launch {
             while (isRunning) {
-                if (currentAction != null) {
-                    actionState = currentAction.actionState
+                val action = currentAction
+                if (action?.actionState == ActionStates.ERROR) {
+                    // ошибка во время выполнения: прерываем текущее действие
+                    hasError.set(true)
+                    actionState = ActionStates.ERROR
+                    actionJob.cancel()
+                } else if (action != null) {
+                    actionState = action.actionState
                 }
                 delay(10.milliseconds)
             }
@@ -53,10 +91,14 @@ class LinearGroup: Group {
             }
         }
         joinAll(actionJob, stateRefresherJob, telemetryUpdaterJob)
-        actionState = ActionStates.FINISHED
+        actionState = if (hasError.get()) ActionStates.ERROR else ActionStates.FINISHED
     }
 
     override fun telemetryUpdater() {
-
+        val action = currentAction
+        if (isRunning && action != null) {
+            action.telemetryUpdater()
+            telemetryMap.putAll(action.telemetryMap)
+        }
     }
 }
