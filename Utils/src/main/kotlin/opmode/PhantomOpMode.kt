@@ -48,7 +48,7 @@ abstract class PhantomOpMode : LinearOpMode() {
         ActionBus.createObj()
         ActionBus.obj?.setGroup(group)
         when (opModeState) {
-            OpModeState.AUTONOMOUS -> EventBus.obj.createNewEvent(object : Event {
+            OpModeState.AUTONOMOUS -> EventBus.obj.createNewEvent(object : Event() {
                 override val state: EventStates
                     get() = EventStates.RUNNING
                 override val additionalInfo: String
@@ -58,7 +58,7 @@ abstract class PhantomOpMode : LinearOpMode() {
 
             })
 
-            OpModeState.TELEOP -> EventBus.obj.createNewEvent(object : Event {
+            OpModeState.TELEOP -> EventBus.obj.createNewEvent(object : Event() {
                 override val state: EventStates
                     get() = EventStates.RUNNING
                 override val additionalInfo: String
@@ -68,7 +68,7 @@ abstract class PhantomOpMode : LinearOpMode() {
 
             })
 
-            OpModeState.UTILITY -> EventBus.obj.createNewEvent(object : Event {
+            OpModeState.UTILITY -> EventBus.obj.createNewEvent(object : Event() {
                 override val state: EventStates
                     get() = EventStates.IDLE
                 override val additionalInfo: String

@@ -38,7 +38,7 @@ class Motor {
     fun setPower(power: Double){
         if (power.equals(0.0)) {
             motor.power = power
-            EventBus.obj.createNewEvent(object : Event {
+            EventBus.obj.createNewEvent(object : Event() {
                 override val state: EventStates
                     get() = EventStates.STOPPED
                 override val additionalInfo: String
@@ -48,7 +48,7 @@ class Motor {
             })
         } else {
             motor.power = power
-            EventBus.obj.createNewEvent(object : Event {
+            EventBus.obj.createNewEvent(object : Event() {
                 override val state: EventStates
                     get() = EventStates.IDLE
                 override val additionalInfo: String
@@ -63,7 +63,7 @@ class Motor {
     fun setTimedPower(power: Double, time: Int) = runBlocking {
         if (power.equals(0.0)) {
             motor.power = power
-            EventBus.obj.createNewEvent(object : Event {
+            EventBus.obj.createNewEvent(object : Event() {
                 override val state: EventStates
                     get() = EventStates.STOPPED
                 override val additionalInfo: String
@@ -73,7 +73,7 @@ class Motor {
             })
         } else {
             motor.power = power
-            EventBus.obj.createNewEvent(object : Event {
+            EventBus.obj.createNewEvent(object : Event() {
                 override val state: EventStates
                     get() = EventStates.RUNNING
                 override val additionalInfo: String
@@ -83,7 +83,7 @@ class Motor {
             })
             delay(time.milliseconds)
             motor.power = 0.0
-            EventBus.obj.createNewEvent(object : Event {
+            EventBus.obj.createNewEvent(object : Event() {
                 override val state: EventStates
                     get() = EventStates.STOPPED
                 override val additionalInfo: String
