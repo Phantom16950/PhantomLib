@@ -18,27 +18,6 @@ class Mechanism {
     fun addDeviceToMap(deviceName: String, deviceClass: Class<out HardwareDevice>) {
         mechanismName[deviceName] = deviceClass
     }
-
-    /**
-     * Добавляет уже существующее устройство [HardwareDevice] в карту механизма.
-     *
-     * @param device Экземпляр устройства.
-     */
-    fun addDeviceToMap(device: HardwareDevice) {
-        mechanismName[device.deviceName] = device.javaClass
-    }
-
-    /**
-     * Добавляет несколько устройств [HardwareDevice] в карту механизма.
-     *
-     * @param devices Набор устройств.
-     */
-    fun addDevicesToMap(vararg devices: HardwareDevice) {
-        for (mechanism in devices) {
-            addDeviceToMap(mechanism)
-        }
-    }
-
     /**
      * Возвращает карту устройств механизма.
      */

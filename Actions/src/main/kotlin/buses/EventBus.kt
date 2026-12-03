@@ -217,6 +217,7 @@ class EventBus {
                 val eventForDeletion = mutableListOf<Event>()
                 delay(50.milliseconds)
                 val time = TimeSource.Monotonic
+                val startTime = time.markNow()
                 val jobTimerList = launch {
                     if (eventList.isNotEmpty()) {
                         for (event in eventList) {
@@ -227,7 +228,7 @@ class EventBus {
                                     eventForDeletion.add(event)
                                 }
                             } else {
-                                timeMap[event] = time.markNow()
+                                timeMap[event] = startTime
                             }
                             delay(10.milliseconds)
                         }
@@ -258,8 +259,12 @@ class EventBus {
                 // удаление только после того, как оба поиска завершены
                 joinAll(jobTimerList, jobDeletionSameList)
                 for (event in eventForDeletion) {
-                    timeMap.remove(event)
-                    mutex.withLock { eventList.remove(event) }
+                    if (event in eventList) {
+                        timeMap.remove(event)
+                        mutex.withLock { eventList.remove(event) }
+                    } else {
+                        timeMap.remove(event)
+                    }
                 }
                 for (event in eventList) {
                     if (event.state == EventStates.ERROR) {
@@ -267,6 +272,8 @@ class EventBus {
                     }
                 }
             }
+            timeMap.clear()
+            eventList.clear()
         }
     }
 }

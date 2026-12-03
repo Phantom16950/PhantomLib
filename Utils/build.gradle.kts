@@ -1,3 +1,5 @@
+// Ошибка. Зависимость от Actions объявлена как implementation, хотя публичный метод PhantomOpMode.setGroup принимает Group из этого модуля. Потребитель Utils без отдельной зависимости от Actions не сможет вызвать этот метод.
+
 import org.gradle.kotlin.dsl.invoke
 
 plugins {
@@ -53,6 +55,7 @@ dependencies {
     implementation(kotlin("reflect"))
     implementation(project(":Actions"))
     testImplementation(kotlin("test"))
+    testImplementation("org.mockito:mockito-core:5.14.2")
     testImplementation(libs.org.junit.jupiter.junit.jupiter.api)
     testImplementation(libs.org.junit.jupiter.junit.jupiter.params)
     testRuntimeOnly(libs.org.junit.jupiter.junit.jupiter.engine)

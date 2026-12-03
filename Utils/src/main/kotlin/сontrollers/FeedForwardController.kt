@@ -1,6 +1,5 @@
 package сontrollers
 
-import devices.Motor
 import сoefficients.FeedForwardCoefficients
 
 class FeedForwardController {
@@ -15,6 +14,6 @@ class FeedForwardController {
     var referenceAngle = 0.0;
 
     fun calculate(): Double = (referenceVelocity * coefficients.kV + referenceAcceleration * coefficients.kA
-            + referenceAngle * coefficients.kG)
+            + referenceAngle * coefficients.kG + coefficients.kS)
 
 }

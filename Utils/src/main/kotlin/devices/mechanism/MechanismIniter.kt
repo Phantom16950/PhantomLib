@@ -1,8 +1,12 @@
+
 package devices.mechanism
 
 import com.qualcomm.robotcore.hardware.HardwareDevice
 import com.qualcomm.robotcore.hardware.HardwareMap
 import devices.Robot
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -15,7 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * @property hw Экземпляр [HardwareMap], используемый для получения устройств от контроллера.
  */
 class MechanismIniter(val hw: HardwareMap) {
-
+    private val mutex = Mutex()
     /**
      * Список всех устройств [HardwareDevice], инициализированных данным инициализатором.
      */
@@ -53,14 +57,16 @@ class MechanismIniter(val hw: HardwareMap) {
      * @param mechanism Механизм для инициализации.
      * @return Список инициализированных устройств данного механизма.
      */
-    fun initMechanism(mechanism: Mechanism) {
-        for ((deviceName, deviceClass) in mechanism.getMap()) {
-            val device = hw.get(deviceClass, deviceName)
-            if (!devices.contains(device)) {
-                devices.add(device)
-            }
-            if (!Robot.obj.devicesList.contains(device)) {
-                Robot.obj.devicesList.add(device)
+    fun initMechanism(mechanism: Mechanism)  = runBlocking {
+        mutex.withLock {
+            for ((deviceName, deviceClass) in mechanism.getMap()) {
+                val device = hw.get(deviceClass, deviceName)
+                if (!devices.contains(device)) {
+                    devices.add(device)
+                }
+                if (!Robot.obj.devicesList.contains(device)) {
+                    Robot.obj.devicesList.add(device)
+                }
             }
         }
     }

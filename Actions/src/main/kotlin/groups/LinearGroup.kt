@@ -47,7 +47,6 @@ class LinearGroup: Group {
                     action.actionState = ActionStates.RUNNING
                     currentAction = action
                     delay(10.milliseconds)
-
                     try {
                         action.execute()
                     } catch (e: CancellationException) {
@@ -92,6 +91,11 @@ class LinearGroup: Group {
         }
         joinAll(actionJob, stateRefresherJob, telemetryUpdaterJob)
         actionState = if (hasError.get()) ActionStates.ERROR else ActionStates.FINISHED
+        for (action in actions) {
+            if (action.actionState == ActionStates.RUNNING) {
+                action.actionState = ActionStates.FINISHED
+            }
+        }
     }
 
     override fun telemetryUpdater() {

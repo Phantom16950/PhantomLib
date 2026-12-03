@@ -381,6 +381,61 @@ class ActionModuleReviewTest {
     // ---------- после второго раунда исправлений ----------
 
     @Test
+    fun stoppingOpModeCancelsAnActiveAction() {
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val cleanedUp = java.util.concurrent.atomic.AtomicBoolean(false)
+        val action = object : Action {
+            override val telemetryMap = ConcurrentHashMap<String, Any>()
+            override var actionState = ActionStates.IDLE
+            override suspend fun execute() {
+                entered.countDown()
+                try {
+                    kotlinx.coroutines.awaitCancellation()
+                } finally {
+                    cleanedUp.set(true)
+                }
+            }
+            override fun telemetryUpdater() {}
+        }
+        val (bus, mode) = bus(LinearGroup(action))
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val worker = executor.submit { bus.runActions() }
+        try {
+            assertTrue(entered.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            stopOpMode(mode)
+            worker.get(2, java.util.concurrent.TimeUnit.SECONDS)
+            assertTrue(cleanedUp.get(), "После STOP действие должно выполнить finally")
+        } finally {
+            bus.isStopped = true
+            executor.shutdownNow()
+            assertTrue(executor.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun busLeavesSkippedActionIdleAfterError() {
+        val skipped = TestAction("skipped")
+        val (bus, _) = bus(LinearGroup(TestAction("bad", 1, silentError = true), skipped))
+        bus.runActions()
+        assertEquals(0L, skipped.finishedAtNanos)
+        assertEquals(ActionStates.IDLE, skipped.actionState)
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = [false, true])
+    fun groupFinishesChildThatReturnsNormally(parallel: Boolean) {
+        val child = object : Action {
+            override val telemetryMap = ConcurrentHashMap<String, Any>()
+            override var actionState = ActionStates.IDLE
+            override suspend fun execute() {}
+            override fun telemetryUpdater() {}
+        }
+        val group = if (parallel) ParallelGroup(child) else LinearGroup(child)
+        runBlocking { group.execute() }
+        assertEquals(ActionStates.FINISHED, child.actionState)
+    }
+
+    @Test
     fun linearGroup_errorInEarlierActionIsReported() {
         val group = LinearGroup(TestAction("a", 30, silentError = true), TestAction("b", 30))
         runBlocking { group.execute() }

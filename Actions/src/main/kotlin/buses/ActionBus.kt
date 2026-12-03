@@ -147,20 +147,27 @@ class ActionBus {
                 }
             }
             val actionJob = launch {
-                if (opMode.opModeIsActive()) {
-                    group.execute()
+                try {
+                    if (opMode.opModeIsActive()) {
+                        group.execute()
+                    }
+                } finally {
+                    isStopped = true
                 }
-                isStopped = true
             }
             val cancelJob = launch {
-                while (!isStopped) {
+                while (actionJob.isActive) {
+                    if (isStopped || opMode.isStopRequested) {
+                        telemetryJob.cancel()
+                        actionJob.cancel()
+                        break
+                    }
                     delay(10.milliseconds)
-                    if (isStopped) actionJob.cancel()
                 }
             }
             joinAll(actionJob, cancelJob, telemetryJob)
             group.actions.forEach {
-                if (it.actionState != ActionStates.ERROR){
+                if (it.actionState == ActionStates.RUNNING){
                     it.actionState = ActionStates.FINISHED
                 }
             }

@@ -69,6 +69,8 @@ class ParallelGroup : Group {
                         if (action.actionState == ActionStates.ERROR) {
                             hasError.set(true)
                             actionScope.cancel()
+                        } else{
+                            action.actionState = ActionStates.FINISHED
                         }
                     }
                 }.joinAll()

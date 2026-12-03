@@ -1,8 +1,15 @@
+// Ошибка. В обоих методах P зависит от задания, поэтому при достигнутой ненулевой скорости пропорциональная составляющая остаётся ненулевой.
+// Ошибка. dT измеряет время между соседними строками одного вызова. Обычно оно равно нулю, и интеграл не накапливается. При достижении отрицательного предела сумма меняет знак.
+// Ошибка. D вычисляется по среднему взвешенному двух ошибок. При постоянной ненулевой ошибке производная должна быть нулевой.
+
 package сontrollers
 
 
 import сoefficients.PIDCoefficients
 import kotlin.math.abs
+import kotlin.math.pow
+import kotlin.math.sign
+import kotlin.time.TimeSource
 
 class PIDController {
     var coefs: PIDCoefficients
@@ -28,53 +35,34 @@ class PIDController {
     private var D = 0.0
     private var res = 0.0
     private var previousError = 0.0
-    fun calculateVelocity(): Double {
-        val current = System.currentTimeMillis()
-        P = targetVelocity * coefs.kP
-        val error = targetVelocity - motorVelocity
-        val dT = System.currentTimeMillis() - current
-        sum += error * dT
-        if (abs(sum) >= sumLimit) {
-            sum = sumLimit
-        }
-        I = sum * coefs.kI
+    private var previousTime = TimeSource.Monotonic.markNow()
+    private var previousDerivative = 0.0
+    private var firstRun = true
+    fun calculateVelocityPID(): Double {
+        if (!stopCalculating){
 
-        derivative = filt * previousError + (1 - filt) * error
-        D = derivative * coefs.kD
-
-        res = P + I + D
-        if (res > 1) {
-            res = 1.0
-        } else if (res < -1) {
-            res = -1.0
-        }
-
-        previousError = error
-        return res
-    }
-
-    fun calculatePositional(): Double {
-        while (abs(currentPose - targetPose) > tolerance && !stopCalculating){
-            val current = System.currentTimeMillis()
-            P = targetPose * coefs.kP
-            val error = targetPose - currentPose
-            val dT = System.currentTimeMillis() - current
-            sum += error * dT
-            if (abs(sum) >= sumLimit) {
-                sum = sumLimit
+            val error = targetVelocity - motorVelocity
+            val time = TimeSource.Monotonic.markNow()
+            if (firstRun){
+                previousError = error
+                firstRun = false
+            }
+            val dt =  time - previousTime
+            P = coefs.kP * error
+            sum += error * (dt.inWholeNanoseconds / 10.0.pow(9.0))
+            if (abs(sum) > sumLimit) {
+                sum = sumLimit * sign(sum)
             }
             I = sum * coefs.kI
-            derivative = filt * previousError + (1 - filt) * error
-            D = derivative * coefs.kD
-
-            res = P + I + D
-            if (res > 1) {
-                res = 1.0
-            } else if (res < -1) {
-                res = -1.0
-            }
-
+            derivative = filt * previousDerivative + (1 - filt) * ((error - previousError) / (dt.inWholeNanoseconds / 10.0.pow(9.0)))
+            D = coefs.kD * derivative
             previousError = error
+            previousTime = time
+            previousDerivative = derivative
+            res = P+I+D
+            if (abs(res) >= 1){
+                res = sign(res) * 1
+            }
             return res
         }
         return 0.0
